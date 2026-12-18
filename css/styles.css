@@ -1342,3 +1342,33 @@ button { cursor: pointer; font-family: var(--font); border: none; outline: none;
   #toast-container { bottom: 70px; right: 12px; left: 12px; }
   .toast { max-width: 100%; }
 }
+
+/* ─── Catch-up view ──────────────────────────────────────── */
+.catchup-bulk {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: .85rem;
+}
+.catchup-bulk:empty { display: none; }
+.catchup-bulk-label { color: var(--text-muted); font-weight: 700; }
+.catchup-actions { white-space: nowrap; }
+.catchup-actions > * { margin-left: 4px; }
+.catchup-bulk input[type="date"],
+.catchup-actions input[type="date"] {
+  padding: 4px 8px;
+  border: 1.5px solid var(--brand-light);
+  border-radius: 99px;
+  font-family: var(--font-body);
+  font-size: .8rem;
+  color: var(--text);
+  background: var(--surface);
+}
+.dash-catchup-note {
+  font-size: .85rem;
+  color: var(--text-muted);
+  margin-top: 8px;
+}
+.dash-catchup-note button { margin-left: 6px; }

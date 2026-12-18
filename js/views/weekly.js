@@ -6,7 +6,7 @@ import { getState, setState } from "../store.js";
 import { fromTs } from "../db.js";
 import { openTaskForm } from "../task-form.js";
 import { saveSchedMeta } from "../trello.js";
-import { toast, startOfWeek, startOfDay, addDays, isSameDay, formatTime, dateKey } from "../ui-utils.js";
+import { toast, startOfWeek, startOfDay, addDays, isSameDay, formatTime, dateKey, isCatchUp, isBeyondPlanWindow } from "../ui-utils.js";
 
 const HOUR_START = 7;   // 7 AM
 const HOUR_END   = 22;  // 10 PM
@@ -293,7 +293,12 @@ function buildTaskBlock(item, categories) {
 }
 
 function buildUnscheduledList(tasks, categories) {
-  const unscheduled = tasks.filter(t => !t.completed && !fromTs(t.scheduledStart));
+  // Catch-up cards and cards due after the planning window are left off the
+  // calendar on purpose, so they don't belong in this "to place" list either.
+  const now = new Date();
+  const unscheduled = tasks.filter(t =>
+    !t.completed && !fromTs(t.scheduledStart) &&
+    !isCatchUp(t, now) && !isBeyondPlanWindow(t, now));
   if (!unscheduled.length) return `<p class="empty-state">All tasks are scheduled! 🎉</p>`;
   return unscheduled.map(t => {
     const cat = categories.find(c => c.id === t.categoryId);

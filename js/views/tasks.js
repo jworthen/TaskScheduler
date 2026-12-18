@@ -2,8 +2,6 @@
  * views/tasks.js — All Trello cards with filtering, sorting, and scheduling actions
  *
  * Task data comes from Trello (loaded in main.js).
- * "Complete" marks the card's due date as complete in Trello.
- * "Archive" closes the card in Trello (equivalent of delete).
  * Clicking a row opens the scheduling metadata modal.
  */
 

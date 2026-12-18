@@ -15,6 +15,8 @@ Task data lives in Trello. Scheduling metadata (estimated hours, priority, sched
 - Respects due dates, task dependencies (blockers), priority, and preferred time slots
 - Supports one-off "spot hours" — add extra availability on a specific date (e.g. work 2 hours this Saturday)
 - Shows a weekly calendar grid and a daily focus view
+- Only plans cards due in the next 60 days, so far-off cards don't fill up the calendar early
+- Keeps cards more than 2 weeks overdue in a Catch-up view instead of auto-scheduling them; from there you can move a card to this week or another date, or mark it done (the app only changes due dates and due-complete marks in Trello, and never deletes or archives a card)
 - Reads Google Calendar (read-only) to avoid scheduling over busy blocks
 - Persists your schedule across page refreshes via localStorage
 

@@ -23,6 +23,7 @@ import { renderWeekly, navigateWeek } from "./views/weekly.js";
 import { renderDaily }                 from "./views/daily.js";
 import { renderTasks }     from "./views/tasks.js";
 import { renderUnscheduled } from "./views/unscheduled.js";
+import { renderCatchup }   from "./views/catchup.js";
 import { renderSettings }  from "./views/settings.js";
 
 // ─── View registry ────────────────────────────────────────────────────────────
@@ -33,6 +34,7 @@ const VIEWS = {
   daily:     renderDaily,
 tasks:     renderTasks,
   unscheduled: renderUnscheduled,
+  catchup:   renderCatchup,
   settings:  renderSettings,
 };
 

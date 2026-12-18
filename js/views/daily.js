@@ -8,7 +8,7 @@
 import { getState } from "../store.js";
 import { fromTs } from "../db.js";
 import { openTaskForm } from "../task-form.js";
-import { formatTime, formatDate, priorityBadge, statusBadge, addDays, startOfDay, isPastDue } from "../ui-utils.js";
+import { formatTime, formatDate, priorityBadge, statusBadge, addDays, startOfDay, isPastDue, isCatchUp } from "../ui-utils.js";
 
 // Project colors — must match dashboard.js
 const PROJECT_COLORS = [
@@ -124,8 +124,11 @@ export function renderDaily() {
 
 // ── Top 3 algorithm ───────────────────────────────────────────────────────────
 // Priority pool order: overdue → scheduled today → due this week (unscheduled) → anything else
-function pickTop3(tasks, todayStr, now) {
+function pickTop3(allTasks, todayStr, now) {
   const weekEnd = addDays(now, 7);
+  // Long-overdue cards wait in the Catch-up view instead of crowding out
+  // today's focus.
+  const tasks = allTasks.filter(t => !isCatchUp(t, now));
   const po = { high: 0, medium: 1, low: 2 };
   const byPriorityThenDue = (a, b) => {
     const pd = (po[a.priority] ?? 1) - (po[b.priority] ?? 1);
@@ -273,7 +276,7 @@ function buildUnscheduledWarning(tasks) {
   const now = new Date();
   const soonCutoff = addDays(now, 7);
   const warnTasks = tasks.filter(t => {
-    if (t.completed) return false;
+    if (t.completed || isCatchUp(t, now)) return false;
     const due = fromTs(t.dueDate);
     return due && due <= soonCutoff && !fromTs(t.scheduledStart);
   });

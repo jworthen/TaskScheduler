@@ -11,6 +11,13 @@
  *      schedule there — the task is marked "late" but still gets a slot.
  *   4. Only warn (unschedulable) if truly no slot exists anywhere.
  *
+ * Two kinds of card are left off the calendar on purpose:
+ *   - Cards due after the 60-day planning window. They get planned once
+ *     their due date comes into range, instead of filling the window now.
+ *   - Catch-up cards: more than CATCH_UP_DAYS overdue. These wait in the
+ *     Catch-up view for a new date or a "done", instead of taking the first
+ *     free hours ahead of the work that's actually due.
+ *
  * Scheduling metadata is persisted via saveSchedMeta (localStorage) since
  * tasks live in Trello rather than Firestore.
  */
@@ -18,7 +25,7 @@
 import { fromTs } from "./db.js";
 import { saveSchedMeta } from "./trello.js";
 import { getState, setState } from "./store.js";
-import { dateKey, startOfDay, endOfDay } from "./ui-utils.js";
+import { dateKey, startOfDay, endOfDay, planHorizon, isBeyondPlanWindow, isCatchUp } from "./ui-utils.js";
 
 const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
 
@@ -119,12 +126,17 @@ export async function runScheduler() {
   // blockers. Topological ordering ensures a blocker is always scheduled before the
   // tasks that depend on it, and the earliest-start logic below enforces that a
   // dependent task cannot begin before its blocker's scheduled end time.
-  const incomplete = allTasks.filter(t => !t.completed && !t.manuallyScheduled);
-  const tasks = topoSort(incomplete);
-
   const now     = new Date();
-  const horizon = new Date(now);
-  horizon.setDate(horizon.getDate() + 60); // look 60 days ahead
+  const horizon = planHorizon(now); // look 60 days ahead
+
+  const incomplete = allTasks.filter(t => !t.completed && !t.manuallyScheduled);
+
+  // Cards due after the planning window, and catch-up cards (long overdue),
+  // stay off the calendar. Clear any slot an earlier run gave them so stale
+  // blocks don't linger in the weekly and daily views.
+  const skipped  = incomplete.filter(t => isBeyondPlanWindow(t, now) || isCatchUp(t, now));
+  const skipIds  = new Set(skipped.map(t => t.id));
+  const tasks    = topoSort(incomplete.filter(t => !skipIds.has(t.id)));
 
   // Build a mutable occupied list (already-scheduled tasks count as busy)
   const occupied = []; // { start: Date, end: Date }
@@ -135,6 +147,20 @@ export async function runScheduler() {
 
   // Track updated tasks to batch into a single setState call
   const updatedMeta = {}; // taskId → { scheduledStart, scheduledEnd }
+
+  const cleared = {
+    scheduledStart:           null,
+    scheduledEnd:             null,
+    scheduledBlocks:          null,
+    schedUnschedulable:       false,
+    schedUnschedulableReason: null,
+  };
+  for (const task of skipped) {
+    if (task.scheduledStart || task.scheduledBlocks || task.schedUnschedulable) {
+      saveSchedMeta(task.id, cleared);
+      updatedMeta[task.id] = { ...cleared };
+    }
+  }
 
   for (const task of tasks) {
     if (!task.dueDate) continue; // can't schedule without a due date

@@ -4,7 +4,7 @@
 
 import { getState, getBlockedTasks } from "../store.js";
 import { fromTs } from "../db.js";
-import { formatDate, priorityBadge, statusBadge, startOfDay, isPastDue } from "../ui-utils.js";
+import { formatDate, priorityBadge, statusBadge, startOfDay, isPastDue, isCatchUp, CATCH_UP_DAYS } from "../ui-utils.js";
 import { openTaskForm } from "../task-form.js";
 
 // Brand-palette project colors — assigned round-robin by project index
@@ -118,8 +118,13 @@ export function renderDashboard() {
     })
     .sort((a, b) => fromTs(a.dueDate) - fromTs(b.dueDate));
 
+  // Long-overdue cards live in the Catch-up view, so "Overdue" here only
+  // holds the recent ones you can still act on this week.
+  const catchUp = tasks.filter(t => isCatchUp(t, now));
+  const catchUpIds = new Set(catchUp.map(t => t.id));
+
   const overdue = tasks.filter(t => {
-    if (t.completed) return false;
+    if (t.completed || catchUpIds.has(t.id)) return false;
     return isPastDue(fromTs(t.dueDate), now);
   }).sort((a, b) => {
     // Priority first (high → medium → low), then most overdue first
@@ -210,7 +215,7 @@ export function renderDashboard() {
     </div>
 
     <!-- ── RADAR ZONE ─────────────────────────────────────────── -->
-    ${(overdue.length || dueSoon.length || blocked.length) ? `
+    ${(overdue.length || dueSoon.length || blocked.length || catchUp.length) ? `
     <div class="dash-zone">
       <div class="dash-zone-label">On your radar</div>
 
@@ -220,6 +225,12 @@ export function renderDashboard() {
         <div class="task-list">${overdueList.shown.map(t => taskRow(t, projects)).join("")}</div>
         ${collapseToggle(overdueList)}
       </section>` : ""}
+
+      ${catchUp.length ? `
+      <p class="dash-catchup-note">
+        ${catchUp.length} card${catchUp.length === 1 ? " is" : "s are"} more than ${CATCH_UP_DAYS} days overdue and waiting in Catch-up.
+        <button class="btn-ghost btn-sm" id="dash-open-catchup">Open Catch-up</button>
+      </p>` : ""}
 
       ${dueSoon.length ? `
       <section class="dash-section">
@@ -240,6 +251,10 @@ export function renderDashboard() {
 
     </div><!-- /.dash-columns -->
   `;
+
+  el.querySelector("#dash-open-catchup")?.addEventListener("click", () => {
+    document.querySelector('.nav-links a[data-view="catchup"]')?.click();
+  });
 
   el.querySelectorAll(".task-row").forEach(row => {
     if (row.dataset.completed) return; // completed tasks are read-only
