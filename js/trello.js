@@ -373,9 +373,39 @@ export function clearAllBlockerIds() {
 
 // ─── Data converters ──────────────────────────────────────────────────────────
 
+/**
+ * Priority from labels.
+ *
+ * A label with a name only counts when the name says a priority, like
+ * "High", "Urgent" or "Low" ("Optional" and "Someday" count as low).
+ * Other named labels, such as a person's name ("Jenn", "Emily") or a
+ * topic, say nothing about priority, so their color is ignored.
+ * Labels with no name still go by color, as before.
+ */
 function labelsToPriority(labels) {
   if (!labels?.length) return "medium";
-  const colors = new Set(labels.map(l => l.color));
+
+  const named = labels.filter(l => (l.name ?? "").trim());
+  const fromNames = named
+    .map(l => {
+      const name = l.name.trim().toLowerCase();
+      // Whole words only, so a label like "Social Media" or "Follow up"
+      // isn't read as a priority by accident.
+      if (/\b(high|urgent|critical|asap|p1)\b/.test(name)) return "high";
+      if (/\b(medium|med|normal|p2)\b/.test(name))           return "medium";
+      if (/\b(low|p3|optional|someday|maybe)\b|nice to have/.test(name)) return "low";
+      return null;
+    })
+    .filter(Boolean);
+  if (fromNames.length) {
+    if (fromNames.includes("high"))   return "high";
+    if (fromNames.includes("medium")) return "medium";
+    return "low";
+  }
+
+  const unnamed = labels.filter(l => !(l.name ?? "").trim());
+  if (!unnamed.length) return "medium";
+  const colors = new Set(unnamed.map(l => l.color));
   if (colors.has("red") || colors.has("orange")) return "high";
   if (colors.has("green") || colors.has("sky") || colors.has("blue") || colors.has("purple")) return "low";
   return "medium";

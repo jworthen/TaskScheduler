@@ -1,18 +1,23 @@
 /**
  * views/weekly.js — 7-day calendar grid with drag-and-drop rescheduling
+ *
+ * The grid is a rolling window: it starts today and shows the next 7 days,
+ * so late in the week you still see the days ahead. Prev / Next move it by
+ * 7 days, and Today brings it back to start at today.
  */
 
 import { getState, setState } from "../store.js";
 import { fromTs } from "../db.js";
 import { openTaskForm } from "../task-form.js";
 import { saveSchedMeta } from "../trello.js";
-import { toast, startOfWeek, startOfDay, addDays, isSameDay, formatTime, dateKey, isCatchUp, isBeyondPlanWindow } from "../ui-utils.js";
+import { toast, startOfDay, addDays, isSameDay, formatTime, dateKey, isCatchUp, isBeyondPlanWindow } from "../ui-utils.js";
 
 const HOUR_START = 7;   // 7 AM
 const HOUR_END   = 22;  // 10 PM
 const SLOT_H     = 60;  // px per hour
 
-let weekOffset = 0; // 0 = current week
+const DAYS_SHOWN = 7;
+let weekOffset = 0; // 0 = starting today; each step moves 7 days
 
 export function renderWeekly() {
   const el = document.getElementById("view-weekly");
@@ -22,9 +27,9 @@ export function renderWeekly() {
   const spotHours    = settings?.spotHours ?? {};
 
   const today     = startOfDay(new Date());
-  const weekStart = addDays(startOfWeek(today), weekOffset * 7);
+  const weekStart = addDays(today, weekOffset * DAYS_SHOWN);
 
-  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const days = Array.from({ length: DAYS_SHOWN }, (_, i) => addDays(weekStart, i));
 
   // Build header labels
   const dayNames = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -34,7 +39,7 @@ export function renderWeekly() {
       <h2>Weekly View</h2>
       <div class="header-actions">
         <button class="btn-ghost" id="wk-prev">← Prev</button>
-        <span class="wk-range">${formatDateShort(weekStart)} – ${formatDateShort(days[6])}</span>
+        <span class="wk-range">${formatDateShort(weekStart)} – ${formatDateShort(days[DAYS_SHOWN - 1])}</span>
         <button class="btn-ghost" id="wk-next">Next →</button>
         <button class="btn-ghost" id="wk-today">Today</button>
       </div>

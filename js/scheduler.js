@@ -141,6 +141,20 @@ export async function runScheduler() {
   // Build a mutable occupied list (already-scheduled tasks count as busy)
   const occupied = []; // { start: Date, end: Date }
 
+  // Cards you dragged into a slot keep that slot, so nothing else is
+  // stacked on top of them.
+  for (const t of allTasks) {
+    if (t.completed || !t.manuallyScheduled) continue;
+    const blocks = Array.isArray(t.scheduledBlocks) && t.scheduledBlocks.length
+      ? t.scheduledBlocks
+      : [{ start: t.scheduledStart, end: t.scheduledEnd }];
+    for (const b of blocks) {
+      const start = fromTs(b.start);
+      const end   = fromTs(b.end);
+      if (start && end && end > start) occupied.push({ start, end });
+    }
+  }
+
   const scheduled = [];
   const late      = []; // scheduled, but past due date
   const warnings  = []; // truly could not be placed anywhere
