@@ -93,6 +93,50 @@ export function isPastDue(due, now = new Date()) {
   return startOfDay(due) < startOfDay(now);
 }
 
+// ─── Planning window and catch-up pile ───────────────────────────────────────
+// The scheduler only plans cards due inside the planning window. Cards whose
+// due date is further out wait until they come into range, so they don't fill
+// up the calendar months ahead of time.
+export const PLAN_WINDOW_DAYS = 60;
+
+// Cards overdue by more than this many days stop being auto-scheduled and wait
+// in the Catch-up view, where each one can get a new date or be marked done.
+export const CATCH_UP_DAYS = 14;
+
+function toDate(val) {
+  if (!val) return null;
+  return val instanceof Date ? val : new Date(val);
+}
+
+/** End of the planning window (now + PLAN_WINDOW_DAYS). */
+export function planHorizon(now = new Date()) {
+  const h = new Date(now);
+  h.setDate(h.getDate() + PLAN_WINDOW_DAYS);
+  return h;
+}
+
+/** True when an open card's due date is past the planning window. */
+export function isBeyondPlanWindow(task, now = new Date()) {
+  if (!task || task.completed) return false;
+  const due = toDate(task.dueDate);
+  if (!due) return false;
+  return startOfDay(due) > startOfDay(planHorizon(now));
+}
+
+/**
+ * True when an open card is more than CATCH_UP_DAYS overdue and nobody has
+ * placed it on the calendar by hand. These cards live in the Catch-up view
+ * instead of being auto-scheduled into the first free hours.
+ */
+export function isCatchUp(task, now = new Date()) {
+  if (!task || task.completed || task.manuallyScheduled) return false;
+  const due = toDate(task.dueDate);
+  if (!due) return false;
+  const cutoff = startOfDay(now);
+  cutoff.setDate(cutoff.getDate() - CATCH_UP_DAYS);
+  return startOfDay(due) < cutoff;
+}
+
 export function isSameDay(a, b) {
   return a.getFullYear() === b.getFullYear() &&
          a.getMonth()    === b.getMonth()    &&

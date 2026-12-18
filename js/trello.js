@@ -12,6 +12,8 @@
  *   3. Key + token are persisted in localStorage.
  *
  * estimatedHours is read from the Trello "Effort" custom field (read-only).
+ * The only writes back to Trello are a card's due date and its due-complete
+ * mark (see setCardDue / markCardComplete). Nothing is deleted or archived.
  * All other scheduling metadata (scheduledStart/End, priority override,
  * manuallyScheduled, blockerIds) remains in localStorage.
  */
@@ -118,6 +120,29 @@ async function get(path, params = {}) {
     throw new Error(`Trello ${res.status}: ${text.slice(0, 200)}`);
   }
   return res.json();
+}
+
+// ─── Writes ───────────────────────────────────────────────────────────────────
+// The app only ever changes two things on a card: its due date and whether
+// that due date is marked complete. It never deletes or archives anything.
+
+async function put(path, params = {}) {
+  const res = await enqueue(() => fetch(`${API}${path}?${authQS(params)}`, { method: "PUT" }));
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Trello ${res.status}: ${text.slice(0, 200)}`);
+  }
+  return res.json();
+}
+
+/** Set a card's due date in Trello. `date` is a Date. */
+export async function setCardDue(cardId, date) {
+  return put(`/cards/${cardId}`, { due: date.toISOString() });
+}
+
+/** Mark a card's due date complete in Trello (the card stays where it is). */
+export async function markCardComplete(cardId) {
+  return put(`/cards/${cardId}`, { dueComplete: "true" });
 }
 
 // ─── Boards (Projects) ────────────────────────────────────────────────────────
