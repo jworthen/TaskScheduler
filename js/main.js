@@ -9,7 +9,7 @@
 import { setState, getState }    from "./store.js";
 import { initModal, toast }      from "./ui-utils.js";
 import { initCalendar }          from "./calendar.js";
-import { loadSettings, watchSettings } from "./db.js";
+import { loadSettings, watchSettings, saveSettings, migrateBoardSelection, isBoardEnabled } from "./db.js";
 import {
   loadCredentials, isConnected,
   extractTokenFromUrl, saveCredentials,
@@ -79,12 +79,16 @@ export async function loadTrelloData() {
     const allBoards = await getAvailableBoards();
     setState({ allBoards });
 
-    // Filter to user-selected boards (default: all)
-    const { settings } = getState();
-    const enabledIds = settings?.enabledBoardIds;
-    const toLoad = enabledIds?.length
-      ? allBoards.filter(b => enabledIds.includes(b.id))
-      : allBoards;
+    // Load every board except the ones turned off in Settings, so a board
+    // made after the selection was saved comes in on its own.
+    let { settings } = getState();
+    const migrated = migrateBoardSelection(settings, allBoards);
+    if (migrated) {
+      saveSettings({ disabledBoardIds: migrated, enabledBoardIds: null });
+      settings = { ...settings, disabledBoardIds: migrated, enabledBoardIds: null };
+      setState({ settings });
+    }
+    const toLoad = allBoards.filter(b => isBoardEnabled(b.id, settings));
 
     const projects = await enrichBoards(toLoad);
 

@@ -10,7 +10,7 @@
  */
 
 import { getState, setState } from "../store.js";
-import { saveSettings } from "../db.js";
+import { saveSettings, isBoardEnabled } from "../db.js";
 import { connectCalendar, isCalendarConnected } from "../calendar.js";
 import { runScheduler } from "../scheduler.js";
 import { toast, dateKey } from "../ui-utils.js";
@@ -30,7 +30,6 @@ export function renderSettings() {
 
   const connected   = isConnected();
   const allBoards   = getState().allBoards ?? [];
-  const enabledIds  = settings?.enabledBoardIds ?? null;
 
   el.innerHTML = `
     <div class="view-header">
@@ -59,12 +58,12 @@ export function renderSettings() {
 
         ${allBoards.length ? `
         <div style="margin-top:1.25rem;">
-          <p class="settings-hint" style="margin-bottom:8px;">Import cards from these boards:</p>
+          <p class="settings-hint" style="margin-bottom:8px;">Import cards from these boards. Boards you make later are turned on automatically.</p>
           <div class="board-filter-list">
             ${allBoards.map(b => `
               <label class="board-filter-row">
                 <input type="checkbox" class="board-enabled-chk" data-board-id="${b.id}"
-                       ${(!enabledIds || enabledIds.includes(b.id)) ? "checked" : ""} />
+                       ${isBoardEnabled(b.id, settings) ? "checked" : ""} />
                 ${esc(b.name)}
               </label>
             `).join("")}
@@ -203,10 +202,11 @@ export function renderSettings() {
     const saveBoardFilterBtn = el.querySelector("#save-board-filter");
     if (saveBoardFilterBtn) {
       saveBoardFilterBtn.addEventListener("click", async () => {
-        const checked = [...el.querySelectorAll(".board-enabled-chk:checked")]
+        // Keep the boards turned OFF, so boards made later are on by default.
+        const unchecked = [...el.querySelectorAll(".board-enabled-chk:not(:checked)")]
           .map(c => c.dataset.boardId);
-        saveSettings({ enabledBoardIds: checked });
-        setState({ settings: { ...getState().settings, enabledBoardIds: checked } });
+        saveSettings({ disabledBoardIds: unchecked, enabledBoardIds: null });
+        setState({ settings: { ...getState().settings, disabledBoardIds: unchecked, enabledBoardIds: null } });
         saveBoardFilterBtn.disabled = true;
         saveBoardFilterBtn.textContent = "⏳ Reloading…";
         try {
