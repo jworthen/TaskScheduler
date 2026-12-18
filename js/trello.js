@@ -61,6 +61,7 @@ export function saveCredentials(key, token) {
 
 export function clearCredentials() {
   _key = _token = "";
+  _myIdPromise = null;
   localStorage.removeItem("trello_key");
   localStorage.removeItem("trello_token");
 }
@@ -192,6 +193,21 @@ export async function getLists(boardId) {
     .map((l, i) => ({ id: l.id, name: l.name, order: i }));
 }
 
+// ─── Current member ───────────────────────────────────────────────────────────
+// The token belongs to the signed-in user, so /members/me is always "me".
+// Fetched once per session and shared by every board's card fetch.
+
+let _myIdPromise = null;
+
+function getMyMemberId() {
+  if (!_myIdPromise) {
+    _myIdPromise = get("/members/me", { fields: "id" })
+      .then(m => m.id)
+      .catch(err => { _myIdPromise = null; throw err; });
+  }
+  return _myIdPromise;
+}
+
 // ─── Cards (Tasks) ────────────────────────────────────────────────────────────
 
 /** Fetch open cards (with or without a due date) that are not yet complete,
@@ -200,11 +216,14 @@ export async function getLists(boardId) {
  *  triaged. openListIds filters out cards whose list has been archived
  *  (Trello's card-level "open" filter does not exclude cards in archived lists). */
 export async function getCards(boardId, openListIds) {
-  const cards = await get(`/boards/${boardId}/cards`, {
-    filter: "open",
-    fields: "id,name,desc,due,dueComplete,dateLastActivity,start,idList,labels,shortUrl",
-    customFieldItems: "true",
-  });
+  const [cards, myId] = await Promise.all([
+    get(`/boards/${boardId}/cards`, {
+      filter: "open",
+      fields: "id,name,desc,due,dueComplete,dateLastActivity,start,idList,idMembers,labels,shortUrl",
+      customFieldItems: "true",
+    }),
+    getMyMemberId(),
+  ]);
   const openListSet = new Set(openListIds);
   const todayStr = new Date().toDateString();
   const relevant = cards.filter(c => {
@@ -224,7 +243,16 @@ export async function getCards(boardId, openListIds) {
     if (link) shortLinkMap[link] = c.id;
   }
 
-  return relevant.map(c => cardToTask(c, boardId, shortLinkMap));
+  // Show only my cards: cards I'm a member of, plus cards with no members
+  // (unassigned cards are treated as mine). Cards assigned only to other
+  // people are hidden. The shortLinkMap above is built before this filter so
+  // "Blocked By" links to someone else's card still resolve.
+  const mine = relevant.filter(c => {
+    const members = c.idMembers ?? [];
+    return members.length === 0 || members.includes(myId);
+  });
+
+  return mine.map(c => cardToTask(c, boardId, shortLinkMap));
 }
 
 // ─── Trello data cache ────────────────────────────────────────────────────────
